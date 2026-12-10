@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from ipaddress import IPv4Network, IPv6Network, ip_network
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, urlencode
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -75,6 +75,8 @@ class BaseConfig(BaseSettings):
     mysql_user: str = Field(default="root")
     mysql_password: str = Field(default="root")
     mysql_database: str = Field(default="xianyu_data")
+    # 提供 CA 时统一为同步/异步引擎启用证书及主机名验证。
+    mysql_ssl_ca: str = Field(default="", alias="MYSQL_SSL_CA")
     sync_driver: str = Field(default="mysql+pymysql")
     async_driver: str = Field(default="mysql+asyncmy")
 
@@ -163,19 +165,25 @@ class BaseConfig(BaseSettings):
     # 滑块滑动方式由系统设置 captcha.slider_mode 管理，并在每次滑块任务前刷新。
     # 真实鼠标方式仅适用于有图形桌面的 Windows 环境。
 
+    def _mysql_tls_query(self) -> str:
+        """所有数据库入口共用 TLS 参数，未配置 CA 的既有调用保持原行为。"""
+        if not self.mysql_ssl_ca:
+            return ""
+        return "?" + urlencode({"ssl_ca": self.mysql_ssl_ca, "ssl_check_hostname": "true"})
+
     @property
     def database_url(self) -> str:
         """同步数据库连接URL"""
         password = quote_plus(self.mysql_password)
         host = f"[{self.mysql_host}]" if ":" in self.mysql_host else self.mysql_host
-        return f"{self.sync_driver}://{self.mysql_user}:{password}@{host}:{self.mysql_port}/{self.mysql_database}"
+        return f"{self.sync_driver}://{self.mysql_user}:{password}@{host}:{self.mysql_port}/{self.mysql_database}{self._mysql_tls_query()}"
 
     @property
     def async_database_url(self) -> str:
         """异步数据库连接URL"""
         password = quote_plus(self.mysql_password)
         host = f"[{self.mysql_host}]" if ":" in self.mysql_host else self.mysql_host
-        return f"{self.async_driver}://{self.mysql_user}:{password}@{host}:{self.mysql_port}/{self.mysql_database}"
+        return f"{self.async_driver}://{self.mysql_user}:{password}@{host}:{self.mysql_port}/{self.mysql_database}{self._mysql_tls_query()}"
 
     @property
     def redis_url(self) -> str:

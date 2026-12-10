@@ -36,14 +36,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
 # 复制项目源码
-COPY common /app/common
-COPY websocket /app/websocket
-COPY launcher /app/launcher
+COPY websocket/pyproject.toml /tmp/service-pyproject.toml
 
 # 从pyproject.toml提取依赖
 RUN python -c "\
 import tomllib; \
-deps = tomllib.load(open('/app/websocket/pyproject.toml','rb')).get('project',{}).get('dependencies',[]); \
+deps = tomllib.load(open('/tmp/service-pyproject.toml','rb')).get('project',{}).get('dependencies',[]); \
 open('/tmp/requirements.txt','w').write('\n'.join(deps))"
 
 # 安装依赖：编译工具与安装动作放在同一层，装完立即卸载
@@ -56,6 +54,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev \
 RUN python -m playwright install --with-deps chromium \
     && python -m patchright install chromium \
     && rm -rf /var/lib/apt/lists/* /root/.cache/ms-playwright/.links
+
+# 业务源码放在依赖和浏览器之后，代码更新不重复下载依赖。
+COPY common /app/common
+COPY websocket /app/websocket
+COPY launcher /app/launcher
 
 # 创建目录
 RUN mkdir -p /app/websocket/logs /app/static /app/browser_data

@@ -28,14 +28,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certifi
     && rm -rf /var/lib/apt/lists/*
 
 # 复制项目源码
-COPY common /app/common
-COPY scheduler /app/scheduler
-COPY launcher /app/launcher
+COPY scheduler/pyproject.toml /tmp/service-pyproject.toml
 
 # 从pyproject.toml提取依赖
 RUN python -c "\
 import tomllib; \
-deps = tomllib.load(open('/app/scheduler/pyproject.toml','rb')).get('project',{}).get('dependencies',[]); \
+deps = tomllib.load(open('/tmp/service-pyproject.toml','rb')).get('project',{}).get('dependencies',[]); \
 open('/tmp/requirements.txt','w').write('\n'.join(deps))"
 
 # 安装依赖：编译工具与安装动作放在同一层，装完立即卸载
@@ -43,6 +41,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev \
     && pip install --no-cache-dir -r /tmp/requirements.txt \
     && apt-get purge -y --auto-remove gcc libc6-dev \
     && rm -rf /var/lib/apt/lists/* /root/.cache
+
+# 业务源码放在依赖和浏览器之后，代码更新不重复下载依赖。
+COPY common /app/common
+COPY scheduler /app/scheduler
+COPY launcher /app/launcher
 
 # 创建日志目录
 RUN mkdir -p /app/scheduler/logs
