@@ -4,7 +4,9 @@
 
 # ====== 第一阶段：构建 ======
 # 基础镜像走 docker.io 官方名（由 buildx 的 buildkitd 镜像加速配置拉取，见流水线 BUILDKIT 配置）
-FROM node:18-alpine AS builder
+ARG NODE_IMAGE=node:22-alpine
+ARG NGINX_IMAGE=nginx:stable-alpine
+FROM ${NODE_IMAGE} AS builder
 
 # 配置国内镜像源
 RUN npm config set registry https://registry.npmmirror.com
@@ -25,7 +27,7 @@ RUN npm run build
 
 # ====== 第二阶段：运行 ======
 # 基础镜像走 docker.io 官方名（由 buildx 的 buildkitd 镜像加速配置拉取，见流水线 BUILDKIT 配置）
-FROM nginx:alpine
+FROM ${NGINX_IMAGE}
 
 # 配置国内镜像源
 RUN sed -i 's|dl-cdn.alpinelinux.org|mirrors.aliyun.com|g' /etc/apk/repositories
