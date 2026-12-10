@@ -77,6 +77,8 @@ class BaseConfig(BaseSettings):
     mysql_database: str = Field(default="xianyu_data")
     # 提供 CA 时统一为同步/异步引擎启用证书及主机名验证。
     mysql_ssl_ca: str = Field(default="", alias="MYSQL_SSL_CA")
+    # 共享 MySQL 的自动签发证书没有 DNS SAN；可只验证专属 CA，不关闭证书验证。
+    mysql_ssl_check_hostname: bool = Field(default=True, alias="MYSQL_SSL_CHECK_HOSTNAME")
     sync_driver: str = Field(default="mysql+pymysql")
     async_driver: str = Field(default="mysql+asyncmy")
 
@@ -95,6 +97,7 @@ class BaseConfig(BaseSettings):
     # Redis配置（敏感信息请通过环境变量或.env文件配置）
     redis_host: str = Field(default="localhost")
     redis_port: int = Field(default=6379)
+    redis_username: str = Field(default="")
     redis_password: str = Field(default="", repr=False)
     redis_db: int = Field(default=0)
     redis_pool_size: int = Field(default=800, alias="REDIS_POOL_SIZE", ge=1)
@@ -169,7 +172,10 @@ class BaseConfig(BaseSettings):
         """所有数据库入口共用 TLS 参数，未配置 CA 的既有调用保持原行为。"""
         if not self.mysql_ssl_ca:
             return ""
-        return "?" + urlencode({"ssl_ca": self.mysql_ssl_ca, "ssl_check_hostname": "true"})
+        return "?" + urlencode({
+            "ssl_ca": self.mysql_ssl_ca,
+            "ssl_check_hostname": str(self.mysql_ssl_check_hostname).lower(),
+        })
 
     @property
     def database_url(self) -> str:
@@ -189,8 +195,9 @@ class BaseConfig(BaseSettings):
     def redis_url(self) -> str:
         """Redis连接URL"""
         password = quote_plus(self.redis_password)
+        username = quote_plus(self.redis_username)
         host = f"[{self.redis_host}]" if ":" in self.redis_host else self.redis_host
-        return f"redis://:{password}@{host}:{self.redis_port}/{self.redis_db}"
+        return f"redis://{username}:{password}@{host}:{self.redis_port}/{self.redis_db}"
 
 
 @lru_cache
