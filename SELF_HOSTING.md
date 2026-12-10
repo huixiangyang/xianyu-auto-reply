@@ -11,6 +11,8 @@
 - `MYSQL_SSL_CA` 为同步、异步及线程内数据库入口统一启用 TLS，验证 CA 和服务名；X1 为 `mysql` 签发专用证书。
 - Python 镜像先安装依赖与浏览器，再复制业务源码；业务代码更新不重复下载浏览器。
 
+- 页面沿用已有系统字体栈，移除未使用且会阻塞首屏的 Google Fonts 样式表；此项参考 Modern Web Guidance 的加载性能建议。
+
 ## 发布入口
 
 编排、基础镜像版本、私有环境模板、数据卷、检查和回滚说明位于 `yhx-deploy/vps/yhx-ubuntu-X1-frp/apps/xianyu/`。该目录固定本仓库的完整提交 SHA，在 X1 从源码构建四个服务；MySQL/Redis 使用独立实例，不共享其他业务数据。
